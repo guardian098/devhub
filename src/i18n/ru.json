@@ -1,0 +1,41 @@
+{
+  "header": {
+    "home": "Главная",
+    "myProjects": "Мои проекты",
+    "profile": "Профиль",
+    "login": "Войти",
+    "logout": "Выйти"
+  },
+  "home": {
+    "title": "Платформа разработчиков",
+    "subtitle": "Делитесь своими проектами с миром"
+  },
+  "login": {
+    "title": "DevHub",
+    "subtitle": "Платформа для тех, кто играет и создаёт игры",
+    "email": "Email",
+    "username": "Логин",
+    "password": "Пароль",
+    "confirmPassword": "Подтвердите пароль",
+    "loginButton": "Войти",
+    "registerButton": "Зарегистрироваться",
+    "noAccount": "Ещё нет аккаунта?",
+    "hasAccount": "Уже есть аккаунт?",
+    "createAccount": "Создать аккаунт",
+    "signIn": "Войти",
+    "continueWithoutLogin": "Продолжить без входа",
+    "errors": {
+      "passwordMismatch": "Пароли не совпадают",
+      "passwordTooShort": "Пароль должен быть не менее 6 символов",
+      "invalidCredentials": "Неверный логин или пароль",
+      "userExists": "Пользователь с таким логином или email уже существует"
+    }
+  },
+  "common": {
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "create": "Создать"
+  }
+}

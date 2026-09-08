@@ -1,0 +1,41 @@
+{
+  "header": {
+    "home": "Home",
+    "myProjects": "My Projects",
+    "profile": "Profile",
+    "login": "Login",
+    "logout": "Logout"
+  },
+  "home": {
+    "title": "Developer Platform",
+    "subtitle": "Share your projects with the world"
+  },
+  "login": {
+    "title": "DevHub",
+    "subtitle": "Platform for those who play and create games",
+    "email": "Email",
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "loginButton": "Login",
+    "registerButton": "Sign up",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?",
+    "createAccount": "Create account",
+    "signIn": "Sign in",
+    "continueWithoutLogin": "Continue without login",
+    "errors": {
+      "passwordMismatch": "Passwords do not match",
+      "passwordTooShort": "Password must be at least 6 characters",
+      "invalidCredentials": "Invalid username or password",
+      "userExists": "User with this username or email already exists"
+    }
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create"
+  }
+}
