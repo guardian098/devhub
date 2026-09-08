@@ -4,11 +4,22 @@
     "myProjects": "My Projects",
     "profile": "Profile",
     "login": "Login",
-    "logout": "Logout"
+    "logout": "Logout",
+    "liked": "Favorites"
   },
   "home": {
     "title": "Developer Platform",
-    "subtitle": "Share your projects with the world"
+    "subtitle": "Share your projects with the world",
+    "searchPlaceholder": "Search games...",
+    "newReleases": "New Releases",
+    "recommended": "Recommended",
+    "popularByCategory": "Popular by Category",
+    "nothingFound": "Nothing found",
+    "filters": {
+      "all": "All",
+      "categories": "Categories",
+      "genres": "Genres"
+    }
   },
   "login": {
     "title": "DevHub",
@@ -31,11 +42,74 @@
       "userExists": "User with this username or email already exists"
     }
   },
+  "myProjects": {
+    "title": "My Projects",
+    "create": "Create Project",
+    "edit": "Edit",
+    "publish": "Publish",
+    "saveDraft": "Save Draft",
+    "backToList": "Back to List",
+    "emptyText": "Your works will be displayed here",
+    "preview": "Preview"
+  },
+  "project": {
+    "back": "Back",
+    "backToHome": "Back to Home",
+    "notFound": "Project not found",
+    "about": "About",
+    "developer": "Developer",
+    "download": "Download",
+    "website": "Project website",
+    "categories": "Categories",
+    "genres": "Genres",
+    "comments": "Comments",
+    "writeComment": "Write a comment...",
+    "loginToComment": "Log in to leave a comment",
+    "title": "Title",
+    "shortDesc": "Short Description",
+    "description": "Full Description",
+    "coverUrl": "Cover"
+  },
   "common": {
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
-    "create": "Create"
+    "create": "Create",
+    "send": "Send"
+  },
+  "profile": {
+    "back": "Back",
+    "edit": "Edit profile",
+    "profileTitle": "Profile",
+    "save": "Save",
+    "cancel": "Cancel",
+    "avatar": "Avatar",
+    "username": "Username",
+    "bio": "About",
+    "bioPlaceholder": "Tell about yourself...",
+    "socialLinks": "Social links",
+    "addLink": "Add link",
+    "linkName": "Name",
+    "linkUrl": "URL",
+    "linkNamePlaceholder": "e.g. Telegram",
+    "linkUrlPlaceholder": "https://...",
+    "removeLink": "Remove",
+    "noBio": "No bio yet",
+    "noLinks": "No links added",
+    "account": "Account",
+    "email": "Email",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "passwordPlaceholder": "Leave empty to keep current",
+    "confirmPasswordPlaceholder": "Repeat new password",
+    "logout": "Log out",
+    "passwordsDoNotMatch": "Passwords do not match",
+    "passwordTooShort": "Password must be at least 6 characters"
+  },
+  "likedProjects": {
+    "title": "Favorites",
+    "emptyText": "You haven't liked any games yet",
+    "browseGames": "Browse Games"
   }
 }

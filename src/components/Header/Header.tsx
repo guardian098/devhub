@@ -36,6 +36,7 @@ function Header() {
         
         {isAuthenticated && (
           <nav className="header__nav">
+            <Link to="/liked" className="header__link">{t('header.liked')}</Link>
             <Link to="/my-projects" className="header__link">{t('header.myProjects')}</Link>
           </nav>
         )}

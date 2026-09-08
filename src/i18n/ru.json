@@ -4,11 +4,22 @@
     "myProjects": "Мои проекты",
     "profile": "Профиль",
     "login": "Войти",
-    "logout": "Выйти"
+    "logout": "Выйти",
+    "liked": "Избранное"
   },
   "home": {
     "title": "Платформа разработчиков",
-    "subtitle": "Делитесь своими проектами с миром"
+    "subtitle": "Делитесь своими проектами с миром",
+    "searchPlaceholder": "Поиск игр...",
+    "newReleases": "Новинки",
+    "recommended": "Рекомендации",
+    "popularByCategory": "Популярное по категориям",
+    "nothingFound": "Ничего не найдено",
+    "filters": {
+      "all": "Все",
+      "categories": "Категории",
+      "genres": "Жанры"
+    }
   },
   "login": {
     "title": "DevHub",
@@ -31,11 +42,75 @@
       "userExists": "Пользователь с таким логином или email уже существует"
     }
   },
+  "myProjects": {
+    "title": "Мои проекты",
+    "create": "Добавить проект",
+    "edit": "Редактировать",
+    "publish": "Опубликовать",
+    "saveDraft": "Сохранить черновик",
+    "backToList": "К списку",
+    "emptyText": "Здесь будут размещены ваши работы",
+    "preview": "Предпросмотр"
+  },
+  "project": {
+    "back": "Назад",
+    "backToHome": "На главную",
+    "notFound": "Проект не найден",
+    "about": "Об игре",
+    "developer": "Разработчик",
+    "download": "Скачать",
+    "website": "Сайт проекта",
+    "categories": "Категории",
+    "genres": "Жанры",
+    "comments": "Комментарии",
+    "writeComment": "Написать комментарий...",
+    "loginToComment": "Войдите, чтобы оставить комментарий",
+    "title": "Название",
+    "shortDesc": "Краткое описание",
+    "description": "Полное описание",
+    "coverUrl": "Обложка",
+    "devlog": "Devlog"
+  },
   "common": {
     "save": "Сохранить",
     "cancel": "Отмена",
     "delete": "Удалить",
     "edit": "Редактировать",
-    "create": "Создать"
+    "create": "Создать",
+    "send": "Отправить"
+  },
+  "profile": {
+    "back": "Назад",
+    "edit": "Редактировать профиль",
+    "profileTitle": "Профиль",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "avatar": "Аватар",
+    "username": "Имя пользователя",
+    "bio": "О себе",
+    "bioPlaceholder": "Расскажите о себе...",
+    "socialLinks": "Социальные сети",
+    "addLink": "Добавить ссылку",
+    "linkName": "Название",
+    "linkUrl": "URL",
+    "linkNamePlaceholder": "Например: Telegram",
+    "linkUrlPlaceholder": "https://...",
+    "removeLink": "Удалить",
+    "noBio": "Биография не заполнена",
+    "noLinks": "Ссылки не добавлены",
+    "account": "Аккаунт",
+    "email": "Email",
+    "newPassword": "Новый пароль",
+    "confirmPassword": "Подтвердите пароль",
+    "passwordPlaceholder": "Оставьте пустым, если не хотите менять",
+    "confirmPasswordPlaceholder": "Повторите новый пароль",
+    "logout": "Выйти из аккаунта",
+    "passwordsDoNotMatch": "Пароли не совпадают",
+    "passwordTooShort": "Пароль должен быть не менее 6 символов"
+  },
+  "likedProjects": {
+    "title": "Избранное",
+    "emptyText": "Вы ещё не лайкнули ни одной игры",
+    "browseGames": "Перейти к играм"
   }
 }

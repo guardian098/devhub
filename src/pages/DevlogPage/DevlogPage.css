@@ -1,0 +1,234 @@
+.devlog-page {
+  padding: 40px;
+  min-height: calc(100vh - 70px);
+  background-color: var(--bg-secondary);
+}
+
+.devlog__header {
+  max-width: 900px;
+  margin: 0 auto 32px;
+}
+
+.devlog__back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 1px solid var(--border-color);
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-bottom: 20px;
+  transition: all 0.2s;
+}
+
+.devlog__back-btn:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.devlog__title-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.devlog__title {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.devlog__edit-btn {
+  padding: 12px 24px;
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.devlog__edit-btn:hover {
+  opacity: 0.9;
+}
+
+.devlog__content {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.devlog__empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.devlog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.devlog__entry {
+  background-color: var(--bg-primary);
+  border-radius: 12px;
+  padding: 28px;
+  border: 1px solid var(--border-color);
+  position: relative;
+}
+
+.devlog__entry.pinned {
+  border-color: var(--accent-color);
+  border-width: 2px;
+}
+
+.devlog__pin-badge {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-color);
+  background-color: rgba(13, 110, 253, 0.1);
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+.devlog__entry-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 8px 0;
+}
+
+.devlog__entry-date {
+  font-size: 14px;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 20px;
+}
+
+.devlog__entry-image {
+  width: 100%;
+  max-height: 400px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.devlog__entry-content {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.devlog__entry-content p {
+  margin: 0 0 16px 0;
+}
+
+/* Редактор */
+.devlog__editor {
+  margin-top: 32px;
+  background-color: var(--bg-primary);
+  border-radius: 12px;
+  padding: 28px;
+  border: 1px solid var(--border-color);
+}
+
+.devlog__editor h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 20px 0;
+}
+
+.devlog__input,
+.devlog__textarea {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  transition: border-color 0.2s;
+  font-family: inherit;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+}
+
+.devlog__input:focus,
+.devlog__textarea:focus {
+  border-color: var(--accent-color);
+}
+
+.devlog__textarea {
+  resize: vertical;
+  min-height: 150px;
+}
+
+.devlog__editor-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.devlog__btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.devlog__btn--primary {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border: none;
+}
+
+.devlog__btn--primary:hover {
+  opacity: 0.9;
+}
+
+.devlog__btn--secondary {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.devlog__btn--secondary:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+@media (max-width: 768px) {
+  .devlog-page {
+    padding: 20px;
+  }
+
+  .devlog__title {
+    font-size: 24px;
+  }
+
+  .devlog__title-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .devlog__entry {
+    padding: 20px;
+  }
+}

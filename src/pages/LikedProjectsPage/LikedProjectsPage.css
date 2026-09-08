@@ -1,0 +1,74 @@
+.liked-projects-page {
+  padding: 40px;
+  min-height: calc(100vh - 70px);
+  background-color: var(--bg-secondary);
+}
+
+.liked-projects__header {
+  margin-bottom: 32px;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.liked-projects__title {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.liked-projects__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.liked-projects__empty-icon {
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  opacity: 0.5;
+}
+
+.liked-projects__empty-text {
+  font-size: 18px;
+  color: var(--text-secondary);
+  margin: 0 0 24px 0;
+}
+
+.liked-projects__empty-btn {
+  padding: 14px 32px;
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+
+.liked-projects__empty-btn:hover {
+  opacity: 0.9;
+}
+
+.liked-projects__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .liked-projects-page {
+    padding: 20px;
+  }
+
+  .liked-projects__title {
+    font-size: 26px;
+  }
+}

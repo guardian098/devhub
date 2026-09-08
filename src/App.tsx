@@ -5,6 +5,9 @@ import HomePage from './pages/HomePage/HomePage';
 import MyProjectPage from './pages/MyProjectPage/MyProjectPage';
 import ProfilePage from './pages/ProfilePage/ProfilePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import ProjectPage from './pages/ProjectPage/ProjectPage';
+import DevlogPage from './pages/DevlogPage/DevlogPage';
+import LikedProjectsPage from './pages/LikedProjectsPage/LikedProjectsPage';
 import './App.css';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -25,6 +28,13 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<HomePage />} />
+          <Route path="/liked" element={
+            <ProtectedRoute>
+              <LikedProjectsPage />
+            </ProtectedRoute>
+          } />
+          <Route path="/project/:id" element={<ProjectPage />} />
+          <Route path="/devlog/:id" element={<DevlogPage />} />
           <Route 
             path="/my-projects" 
             element={
