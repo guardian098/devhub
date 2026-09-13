@@ -21,6 +21,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  const { isLoading } = useAuth();
+  if (isLoading) {
+    return <div className="loading-screen">Loading...</div>;
+  }
   return (
     <BrowserRouter>
       <Header />

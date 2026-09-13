@@ -20,36 +20,36 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setError('');
 
-    if (mode === 'login') {
-      const success = login(username, password);
-      if (success) {
-        navigate('/');
-      } else {
-        setError(t('login.errors.invalidCredentials'));
-      }
-    } else {
+  try {
+    if (mode === 'register') {
       if (password !== confirmPassword) {
-        setError(t('login.errors.passwordMismatch'));
+        setError('Пароли не совпадают');
+        return;
+      }
+      if (password.length < 6) {
+        setError('Пароль должен быть не менее 6 символов');
         return;
       }
       
-      if (password.length < 6) {
-        setError(t('login.errors.passwordTooShort'));
-        return;
-      }
-
-      const success = register(email, username, password);
+      const success = await register(username, email, password);
       if (success) {
         navigate('/');
-      } else {
-        setError(t('login.errors.userExists'));
+      }
+    } else {
+      
+      const success = await login(username, password);
+      if (success) {
+        navigate('/');
       }
     }
-  };
+  } catch (err: any) {
+    setError(err.message);
+  }
+};
 
   const toggleMode = () => {
     setMode(mode === 'login' ? 'register' : 'login');
@@ -76,7 +76,6 @@ function LoginPage() {
         </div>
 
         <form className="login-form" onSubmit={handleSubmit}>
-          {error && <div className="login-error">{error}</div>}
 
           {mode === 'register' && (
             <Input
@@ -117,6 +116,7 @@ function LoginPage() {
           <Button type="submit" variant="primary">
             {mode === 'login' ? t('login.loginButton') : t('login.registerButton')}
           </Button>
+          {error && <p className="login-page__error">{error}</p>}
         </form>
 
         <div className="login-footer">

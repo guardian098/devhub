@@ -1,17 +1,17 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuth, type SocialLink } from '../../context/AuthContext';
+import { useAuth, type SocialLink, type User } from '../../context/AuthContext';
 import './ProfilePage.css';
 
 function ProfilePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user, updateUser, updatePassword, logout } = useAuth();
+  const { user, updateUser, updatePassword, logout, setUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
 
   const [editUsername, setEditUsername] = useState(user?.username || '');
-  const [editAvatar, setEditAvatar] = useState(user?.avatar || '');
+  const [editAvatar, setEditAvatar] = useState(user?.avatar_url || '');
   const [editBio, setEditBio] = useState(user?.bio || '');
   const [editLinks, setEditLinks] = useState<SocialLink[]>(user?.socialLinks || []);
   const [newLinkName, setNewLinkName] = useState('');
@@ -20,24 +20,70 @@ function ProfilePage() {
   const [editPassword, setEditPassword] = useState('');
   const [editConfirmPassword, setEditConfirmPassword] = useState('');
 
+  useEffect(() => {
+    if (user) {
+      setEditUsername(user.username);
+      setEditAvatar(user.avatar_url || '');
+      setEditBio(user.bio || '');
+      setEditLinks(user.socialLinks || []);
+      setEditEmail(user.email);
+    }
+  }, [user]);
+
   if (!user) {
     navigate('/login');
     return null;
   }
 
-  const handleSave = () => {
-    const updates: Partial<typeof user> = {
+const syncSocialLinks = async () => {
+  const token = localStorage.getItem('token');
+  const currentLinks = user?.socialLinks || [];
+  
+  const linksToDelete = currentLinks.filter(
+    current => !editLinks.some(edit => edit.id === current.id)
+  );
+  
+  const linksToAdd = editLinks.filter(
+    edit => !currentLinks.some(current => current.id === edit.id)
+  );
+
+  for (const link of linksToDelete) {
+    await fetch(`http://localhost:5000/api/profile/social-links/${link.id}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+  }
+
+  for (const link of linksToAdd) {
+    await fetch('http://localhost:5000/api/profile/social-links', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        name: link.name,
+        url: link.url
+      })
+    });
+  }
+};
+
+  const handleSave = async () => {
+  try {
+    const updates: Partial<User> = {
       username: editUsername,
-      avatar: editAvatar,
+      avatar_url: editAvatar,
       bio: editBio,
-      socialLinks: editLinks,
     };
 
     if (editEmail && editEmail !== user.email) {
       updates.email = editEmail;
     }
 
-    updateUser(updates);
+    await updateUser(updates);
 
     if (editPassword) {
       if (editPassword !== editConfirmPassword) {
@@ -48,19 +94,38 @@ function ProfilePage() {
         alert(t('profile.passwordTooShort'));
         return;
       }
-      updatePassword(editPassword);
+      await updatePassword(editPassword);
+    }
+
+    await syncSocialLinks();
+
+    const token = localStorage.getItem('token');
+    const response = await fetch('http://localhost:5000/api/auth/me', {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      setUser(data.user);
     }
 
     setIsEditing(false);
     setEditPassword('');
     setEditConfirmPassword('');
-  };
+  } catch (error) {
+    console.error('Error saving profile:', error);
+    alert('Ошибка при сохранении профиля');
+  }
+};
 
   const handleCancel = () => {
     setEditUsername(user.username);
-    setEditAvatar(user.avatar);
-    setEditBio(user.bio);
-    setEditLinks(user.socialLinks);
+    setEditAvatar(user.avatar_url || '');
+    setEditBio(user.bio || '');
+    setEditLinks(user.socialLinks || []);
     setEditEmail(user.email);
     setEditPassword('');
     setEditConfirmPassword('');
@@ -73,7 +138,7 @@ function ProfilePage() {
     if (!newLinkName.trim() || !newLinkUrl.trim()) return;
 
     const newLink: SocialLink = {
-      id: Date.now().toString(),
+      id: Date.now(),
       name: newLinkName.trim(),
       url: newLinkUrl.trim(),
     };
@@ -83,7 +148,7 @@ function ProfilePage() {
     setNewLinkUrl('');
   };
 
-  const handleRemoveLink = (id: string) => {
+  const handleRemoveLink = (id: number) => {
     setEditLinks(editLinks.filter(link => link.id !== id));
   };
 
@@ -129,7 +194,7 @@ function ProfilePage() {
                     className="profile-page__input"
                     value={editAvatar}
                     onChange={(e) => setEditAvatar(e.target.value)}
-                    placeholder="URL аватара"
+                    placeholder="Avatar URL"
                   />
                   {editAvatar && (
                     <img src={editAvatar} alt="Avatar preview" className="profile-page__avatar-preview" />
@@ -170,7 +235,7 @@ function ProfilePage() {
               <div className="profile-page__view">
                 <div className="profile-page__identity">
                   <img 
-                    src={user.avatar} 
+                    src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.username}&background=0d6efd&color=fff`}
                     alt={user.username}
                     className="profile-page__avatar"
                   />
@@ -245,7 +310,7 @@ function ProfilePage() {
               </div>
             ) : (
               <div className="profile-sidebar__view">
-                {user.socialLinks.length > 0 ? (
+                {user.socialLinks && user.socialLinks.length > 0 ? (
                   <div className="profile-sidebar__links-list">
                     {user.socialLinks.map(link => (
                       <a 
