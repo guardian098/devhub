@@ -1,72 +1,135 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Project } from '../../data/mockProjects';
+import { useTranslation } from 'react-i18next';
+import type { Project, ProjectLikeState } from '../../types/models';
+import { projectsAPI } from '../../api/projects';
+import { useAuth } from '../../context/AuthContext';
+import { formatDate, getAvatarUrl } from '../../utils/display';
+import { getApiErrorMessage } from '../../utils/errors';
+import Icon from '../Icon/Icon';
+import ProjectCover from '../ProjectCover/ProjectCover';
 import './ProjectCard.css';
 
 interface ProjectCardProps {
   project: Project;
+  onLikeChange: (projectId: number, state: ProjectLikeState) => void;
+  /** Черновики нельзя лайкать — для них показываем только счётчик. */
+  canLike?: boolean;
 }
 
-function ProjectCard({ project }: ProjectCardProps) {
+function ProjectCard({ project, onLikeChange, canLike = true }: ProjectCardProps) {
   const navigate = useNavigate();
-  const [isLiked, setIsLiked] = useState(project.isLiked || false);
-  const [likes, setLikes] = useState(project.likes);
+  const { t, i18n } = useTranslation();
+  const { isAuthenticated } = useAuth();
+  const [isLiking, setIsLiking] = useState(false);
 
-  const handleLike = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsLiked(!isLiked);
-    setLikes(isLiked ? likes - 1 : likes + 1);
-  };
+  const avatar = getAvatarUrl(project.author.avatar_url, project.author.username);
+  const likeLabel = project.is_liked ? t('project.unlike') : t('project.like');
+  const category = project.categories[0]?.name;
 
   const handleClick = () => {
     navigate(`/project/${project.id}`);
   };
 
+  const handleLike = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (isLiking) return;
+
+    setIsLiking(true);
+    try {
+      const state = project.is_liked
+        ? await projectsAPI.unlike(project.id)
+        : await projectsAPI.like(project.id);
+      onLikeChange(project.id, state);
+    } catch (error) {
+      window.alert(getApiErrorMessage(error, t, 'project.likeError'));
+    } finally {
+      setIsLiking(false);
+    }
+  };
+
   return (
-    <div className="project-card" onClick={handleClick}>
-      <div className="project-card__image-wrapper">
-        <img 
-          src={project.coverUrl} 
-          alt={project.title}
-          className="project-card__image"
+    <article
+      className="project-card"
+      onClick={handleClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleClick();
+        }
+      }}
+      role="link"
+      tabIndex={0}
+    >
+      <div className="project-card__cover">
+        <ProjectCover
+          title={project.title}
+          coverUrl={project.cover_url}
+          subtitle={category ?? 'GameLib'}
         />
-        <div className="project-card__overlay">
-          <span className="project-card__views">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-            {project.views}
+
+        {category && <span className="project-card__cat">{category}</span>}
+
+        {canLike ? (
+          <button
+            type="button"
+            className={`project-card__like ${project.is_liked ? 'is-liked' : ''}`}
+            onClick={handleLike}
+            onKeyDown={(event) => event.stopPropagation()}
+            disabled={isLiking}
+            title={likeLabel}
+            aria-label={likeLabel}
+          >
+            <Icon name="heart" />
+            <span>{project.likes_count.toLocaleString(i18n.language)}</span>
+          </button>
+        ) : (
+          <span
+            className={`project-card__like project-card__like--static ${
+              project.is_liked ? 'is-liked' : ''
+            }`}
+            title={t('project.draftNoLike')}
+          >
+            <Icon name="heart" />
+            <span>{project.likes_count.toLocaleString(i18n.language)}</span>
+          </span>
+        )}
+      </div>
+
+      <div className="project-card__body">
+        <div className="project-card__meta">
+          <span>{formatDate(project.created_at, i18n.language)}</span>
+          {project.status === 'draft' ? (
+            <span className="project-card__draft">{t('project.statusDraft')}</span>
+          ) : (
+            <span>{project.views_count.toLocaleString(i18n.language)} {t('project.viewsShort')}</span>
+          )}
+        </div>
+
+        <h3 className="project-card__title">{project.title}</h3>
+        <p className="project-card__desc">
+          {project.short_desc || t('project.noShortDesc')}
+        </p>
+
+        <div className="project-card__footer">
+          <span className="project-card__author">
+            <img src={avatar} alt={project.author.username} />
+            {project.author.username}
+          </span>
+
+          <span className="project-card__views" title={t('project.views')}>
+            <Icon name="eye" />
+            {project.views_count.toLocaleString(i18n.language)}
           </span>
         </div>
       </div>
-      
-      <div className="project-card__content">
-        <h3 className="project-card__title">{project.title}</h3>
-        <p className="project-card__description">{project.shortDesc}</p>
-        
-        <div className="project-card__footer">
-          <div className="project-card__author">
-            <img 
-              src={project.authorAvatar} 
-              alt={project.author}
-              className="project-card__author-avatar"
-            />
-            <span className="project-card__author-name">{project.author}</span>
-          </div>
-          
-          <button 
-            className={`project-card__like-btn ${isLiked ? 'liked' : ''}`}
-            onClick={handleLike}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill={isLiked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-            </svg>
-            <span>{likes}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </article>
   );
 }
 

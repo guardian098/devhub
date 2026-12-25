@@ -1,44 +1,118 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { mockProjects } from '../../data/mockProjects';
+import { Link } from 'react-router-dom';
+import { projectsAPI } from '../../api/projects';
 import ProjectCard from '../../components/ProjectCard/ProjectCard';
+import Icon from '../../components/Icon/Icon';
+import { getApiErrorMessage } from '../../utils/errors';
+import type { Project, ProjectLikeState } from '../../types/models';
 import './LikedProjectsPage.css';
 
 function LikedProjectsPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
-  // Фильтруем лайкнутые проекты
-  const likedProjects = mockProjects.filter(p => p.isLiked);
+  const [state, setState] = useState<{
+    loaded: boolean;
+    projects: Project[];
+    error: string;
+  }>({ loaded: false, projects: [], error: '' });
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    projectsAPI
+      .liked(controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setState({ loaded: true, projects: data.projects, error: '' });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setState({
+          loaded: true,
+          projects: [],
+          error: getApiErrorMessage(err, t, 'likedProjects.loadError'),
+        });
+      });
+
+    return () => controller.abort();
+  }, [t]);
+
+  const handleLikeChange = (projectId: number, likeState: ProjectLikeState) => {
+    setState((current) => {
+      if (!likeState.is_liked) {
+        return {
+          ...current,
+          projects: current.projects.filter((project) => project.id !== projectId),
+        };
+      }
+
+      return {
+        ...current,
+        projects: current.projects.map((project) =>
+          project.id === projectId
+            ? {
+                ...project,
+                likes_count: likeState.likes_count,
+                is_liked: likeState.is_liked,
+              }
+            : project,
+        ),
+      };
+    });
+  };
+
+  const isLoading = !state.loaded;
 
   return (
-    <div className="liked-projects-page">
-      <div className="liked-projects__header">
-        <h1 className="liked-projects__title">{t('likedProjects.title')}</h1>
-      </div>
-
-      {likedProjects.length === 0 ? (
-        <div className="liked-projects__empty">
-          <div className="liked-projects__empty-icon">
-            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-            </svg>
+    <div className="page liked-page">
+      <div className="wrap">
+        <header className="page-head">
+          <div className="page-head__main">
+            <span className="kicker">{t('likedProjects.kicker')}</span>
+            <h1>{t('likedProjects.title')}</h1>
+            <p className="page-head__note">
+              {t('likedProjects.count', { count: state.projects.length })}
+            </p>
           </div>
-          <p className="liked-projects__empty-text">{t('likedProjects.emptyText')}</p>
-          <button 
-            className="liked-projects__empty-btn" 
-            onClick={() => navigate('/')}
-          >
+          <Link to="/" className="btn btn--ghost btn--sm">
+            <Icon name="layout-grid" />
             {t('likedProjects.browseGames')}
-          </button>
-        </div>
-      ) : (
-        <div className="liked-projects__grid">
-          {likedProjects.map(project => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
-      )}
+          </Link>
+        </header>
+
+        {isLoading ? (
+          <div className="state">
+            <span className="status-dot" />
+            <p>{t('common.loading')}</p>
+          </div>
+        ) : state.error ? (
+          <div className="state state--error">
+            <Icon name="alert-triangle" />
+            <p>{state.error}</p>
+          </div>
+        ) : state.projects.length === 0 ? (
+          <div className="state">
+            <Icon name="heart" />
+            <strong>{t('likedProjects.title')}</strong>
+            <p>{t('likedProjects.emptyText')}</p>
+            <Link to="/" className="btn btn--primary btn--sm">
+              <Icon name="layout-grid" />
+              {t('likedProjects.browseGames')}
+            </Link>
+          </div>
+        ) : (
+          <div className="liked-page__grid">
+            {state.projects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onLikeChange={handleLikeChange}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

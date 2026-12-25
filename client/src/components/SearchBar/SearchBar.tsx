@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import Icon from '../Icon/Icon';
 import './SearchBar.css';
 
 interface SearchBarProps {
@@ -17,31 +18,30 @@ function SearchBar({ onSearch }: SearchBarProps) {
   };
 
   return (
-    <div className="search-bar">
-      <svg className="search-bar__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
+    <div className="search">
+      <Icon name="search" className="search__icon" />
       <input
         type="text"
-        className="search-bar__input"
+        className="search__input"
         placeholder={t('home.searchPlaceholder')}
+        aria-label={t('home.searchPlaceholder')}
         value={query}
         onChange={handleChange}
       />
-      {query && (
-        <button 
-          className="search-bar__clear"
+      {query ? (
+        <button
+          type="button"
+          className="search__clear"
           onClick={() => {
             setQuery('');
             onSearch('');
           }}
+          aria-label={t('common.clearSearch')}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <Icon name="x" />
         </button>
+      ) : (
+        <span className="search__hint mono">{t('common.search')}</span>
       )}
     </div>
   );

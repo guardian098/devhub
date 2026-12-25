@@ -1,14 +1,12 @@
-import { Pool } from 'pg';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { Pool, type PoolClient } from 'pg';
+import { config } from './env';
 
 export const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: parseInt(process.env.DB_PORT || '5432'),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  host: config.db.host,
+  port: config.db.port,
+  database: config.db.name,
+  user: config.db.user,
+  password: config.db.password,
 });
 
 pool.on('connect', () => {
@@ -18,3 +16,22 @@ pool.on('connect', () => {
 pool.on('error', (err) => {
   console.error('Ошибка подключения к PostgreSQL:', err);
 });
+
+/** Выполняет набор запросов в одной транзакции с откатом при ошибке. */
+export async function withTransaction<T>(
+  callback: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

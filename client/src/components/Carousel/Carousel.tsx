@@ -1,4 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import Icon from '../Icon/Icon';
 import './Carousel.css';
 
 interface CarouselProps {
@@ -6,6 +8,7 @@ interface CarouselProps {
 }
 
 function Carousel({ children }: CarouselProps) {
+  const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(false);
@@ -19,10 +22,31 @@ function Carousel({ children }: CarouselProps) {
   };
 
   useEffect(() => {
-    checkScrollability();
+    const container = scrollRef.current;
+    const frame = requestAnimationFrame(checkScrollability);
+
+    const resizeObserver = container ? new ResizeObserver(checkScrollability) : null;
+    resizeObserver?.observe(container!);
+
+    // Пересчитываем, когда отфильтрованные элементы добавлены, удалены или изменены.
+    const mutationObserver = container
+      ? new MutationObserver(checkScrollability)
+      : null;
+    mutationObserver?.observe(container!, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src', 'style', 'class'],
+    });
+
     window.addEventListener('resize', checkScrollability);
-    return () => window.removeEventListener('resize', checkScrollability);
-  }, []);
+    return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', checkScrollability);
+    };
+  }, [children]);
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
@@ -48,10 +72,9 @@ function Carousel({ children }: CarouselProps) {
         <button 
           className="carousel__arrow carousel__arrow--left"
           onClick={() => scroll('left')}
+          aria-label={t('gallery.previous')}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
+          <Icon name="arrow-left" />
         </button>
       )}
       
@@ -67,10 +90,9 @@ function Carousel({ children }: CarouselProps) {
         <button 
           className="carousel__arrow carousel__arrow--right"
           onClick={() => scroll('right')}
+          aria-label={t('gallery.next')}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
+          <Icon name="arrow-right" />
         </button>
       )}
     </div>

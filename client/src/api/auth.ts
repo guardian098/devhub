@@ -1,42 +1,26 @@
-const API_URL = 'http://localhost:5000/api';
+import { apiRequest } from '../services/api';
+import type { User } from '../types/models';
 
-const handleResponse = async (response: Response) => {
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || 'An error occurred');
-  }
-  return data;
-};
+interface AuthResponse {
+  message: string;
+  user: User;
+  token: string;
+}
 
 export const authAPI = {
-  register: async (username: string, email: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/register`, {
+  register: (username: string, email: string, password: string, language: 'ru' | 'en') =>
+    apiRequest<AuthResponse>('/auth/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, email, password }),
-    });
-    return handleResponse(response);
-  },
+      body: { username, email, password, language },
+      auth: false,
+    }),
 
-  login: async (username: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/login`, {
+  login: (username: string, password: string) =>
+    apiRequest<AuthResponse>('/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    return handleResponse(response);
-  },
+      body: { username, password },
+      auth: false,
+    }),
 
-  getMe: async () => {
-    const token = localStorage.getItem('token');
-    if (!token) throw new Error('No token found');
-
-    const response = await fetch(`${API_URL}/auth/me`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-    });
-    return handleResponse(response);
-  },
+  getMe: () => apiRequest<{ user: User }>('/auth/me'),
 };

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import Icon from '../Icon/Icon';
 import './Gallery.css';
 
 interface GalleryProps {
@@ -7,45 +9,30 @@ interface GalleryProps {
 }
 
 function Gallery({ images, videoUrl }: GalleryProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isVideo, setIsVideo] = useState(false);
+  const { t } = useTranslation();
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const hasVideo = !!videoUrl;
-  const totalItems = hasVideo ? images.length + 1 : images.length;
+  const hasVideo = Boolean(videoUrl);
+  const videoOffset = hasVideo ? 1 : 0;
+  const totalItems = images.length + videoOffset;
 
-  const goNext = () => {
-    if (isVideo && currentIndex === 0) {
-      setCurrentIndex(1);
-      setIsVideo(false);
-    } else if (currentIndex < images.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-      setIsVideo(false);
-    }
-  };
+  if (totalItems === 0) {
+    return (
+      <div className="gallery">
+        <div className="gallery__main gallery__main--empty">
+          <span>{t('gallery.empty')}</span>
+        </div>
+      </div>
+    );
+  }
 
-  const goPrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-      setIsVideo(false);
-    } else if (hasVideo && !isVideo) {
-      setIsVideo(true);
-    }
-  };
+  const isVideo = hasVideo && activeIndex === 0;
+  const imageIndex = activeIndex - videoOffset;
 
-  const goTo = (index: number) => {
-    if (hasVideo && index === 0) {
-      setIsVideo(true);
-      setCurrentIndex(0);
-    } else {
-      setIsVideo(false);
-      setCurrentIndex(hasVideo ? index - 1 : index);
-    }
-  };
-
-  const getImageIndex = () => {
-    if (isVideo) return -1;
-    return hasVideo ? currentIndex - 1 : currentIndex;
-  };
+  const goTo = (index: number) => setActiveIndex(index);
+  const goPrev = () => setActiveIndex((current) => Math.max(0, current - 1));
+  const goNext = () =>
+    setActiveIndex((current) => Math.min(totalItems - 1, current + 1));
 
   return (
     <div className="gallery">
@@ -55,35 +42,35 @@ function Gallery({ images, videoUrl }: GalleryProps) {
             src={videoUrl}
             className="gallery__video"
             allowFullScreen
-            title="Game trailer"
+            title={t('gallery.video')}
           />
         ) : (
           <img
-            src={images[getImageIndex()]}
-            alt={`Screenshot ${getImageIndex() + 1}`}
+            src={images[imageIndex]}
+            alt={`${t('gallery.screenshot')} ${imageIndex + 1}`}
             className="gallery__image"
           />
         )}
 
         {totalItems > 1 && (
           <>
-            <button 
+            <button
+              type="button"
               className="gallery__arrow gallery__arrow--prev"
               onClick={goPrev}
-              disabled={currentIndex === 0 && !isVideo && !hasVideo}
+              disabled={activeIndex === 0}
+              aria-label={t('gallery.previous')}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="15 18 9 12 15 6"></polyline>
-              </svg>
+              <Icon name="arrow-left" />
             </button>
-            <button 
+            <button
+              type="button"
               className="gallery__arrow gallery__arrow--next"
               onClick={goNext}
-              disabled={currentIndex === images.length - 1 && !isVideo}
+              disabled={activeIndex === totalItems - 1}
+              aria-label={t('gallery.next')}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
+              <Icon name="arrow-right" />
             </button>
           </>
         )}
@@ -93,23 +80,28 @@ function Gallery({ images, videoUrl }: GalleryProps) {
         <div className="gallery__thumbnails">
           {hasVideo && (
             <button
-              className={`gallery__thumb ${isVideo ? 'active' : ''}`}
+              type="button"
+              className={`gallery__thumb ${activeIndex === 0 ? 'active' : ''}`}
               onClick={() => goTo(0)}
+              aria-label={t('gallery.video')}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-              </svg>
+              <Icon name="play" />
             </button>
           )}
-          {images.map((img, index) => (
-            <button
-              key={index}
-              className={`gallery__thumb ${!isVideo && getImageIndex() === index ? 'active' : ''}`}
-              onClick={() => goTo(hasVideo ? index + 1 : index)}
-            >
-              <img src={img} alt={`Thumb ${index + 1}`} />
-            </button>
-          ))}
+          {images.map((img, index) => {
+            const itemIndex = index + videoOffset;
+            return (
+              <button
+                type="button"
+                key={img}
+                className={`gallery__thumb ${activeIndex === itemIndex ? 'active' : ''}`}
+                onClick={() => goTo(itemIndex)}
+                aria-label={`${t('gallery.screenshot')} ${index + 1}`}
+              >
+                <img src={img} alt={`${t('gallery.screenshot')} ${index + 1}`} />
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

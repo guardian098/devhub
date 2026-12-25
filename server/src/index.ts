@@ -1,39 +1,39 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import path from 'path';
+import { createApp } from './app';
+import { config } from './config/env';
 import { pool } from './config/db';
-import authRoutes from './routes/auth';
-import profileRoutes from './routes/profile';
 
-dotenv.config();
+const app = createApp();
 
-const app = express();
-const PORT = process.env.PORT || 5000;
-
-app.use(cors({
-  origin: 'http://localhost:5173',
-  credentials: true
-}));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
-
-app.use('/api/auth', authRoutes);
-app.use('/api/profile', profileRoutes);
-
-app.get('/api/health', async (req, res) => {
-  try {
-    const result = await pool.query('SELECT NOW()');
-    res.json({
-      status: 'ok',
-      timestamp: result.rows[0].now
-    });
-  } catch (error) {
-    res.status(500).json({ error: 'Database connection failed' });
-  }
+const server = app.listen(config.port, () => {
+  console.log(`Сервер запущен на http://localhost:${config.port}`);
 });
 
-app.listen(PORT, () => {
-  console.log(`Сервер запущен на http://localhost:${PORT}`);
-});
+pool
+  .query('SELECT 1')
+  .then(() => console.log('Соединение с PostgreSQL установлено'))
+  .catch((error) => {
+    console.error('Не удалось подключиться к PostgreSQL:', error.message);
+  });
+
+async function shutdown(signal: string) {
+  console.log(`Получен ${signal}, останавливаем сервер...`);
+
+  // Keep-alive соединения не должны задерживать остановку.
+  server.closeAllConnections();
+
+  server.close(async () => {
+    try {
+      await pool.end();
+      process.exit(0);
+    } catch (error) {
+      console.error('Ошибка при закрытии подключения к PostgreSQL:', error);
+      process.exit(1);
+    }
+  });
+
+  // Не ждём зависшее соединение бесконечно.
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));

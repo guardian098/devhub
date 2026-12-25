@@ -43,3 +43,6 @@ Thumbs.db
 # Build
 client/dist/
 server/dist/
+
+# Uploaded files
+server/uploads/

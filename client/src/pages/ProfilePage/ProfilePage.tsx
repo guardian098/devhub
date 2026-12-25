@@ -1,149 +1,250 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuth, type SocialLink, type User } from '../../context/AuthContext';
+import { profileAPI, type ProfileUpdate } from '../../api/profile';
+import { projectsAPI } from '../../api/projects';
+import { useAuth, type SocialLink } from '../../context/AuthContext';
+import { normalizeLanguage } from '../../i18n';
+import { getApiErrorMessage } from '../../utils/errors';
+import { formatDate, getAvatarUrl } from '../../utils/display';
+import type {
+  Project,
+  ProjectLikeState,
+  PublicProfile,
+} from '../../types/models';
+import Icon from '../../components/Icon/Icon';
+import ProjectCard from '../../components/ProjectCard/ProjectCard';
 import './ProfilePage.css';
 
+const AVATAR_MAX_SIZE = 5 * 1024 * 1024;
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+interface PublicProfileState {
+  profile: PublicProfile;
+  projects: Project[];
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function ProfilePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { id } = useParams();
   const navigate = useNavigate();
   const { user, updateUser, updatePassword, logout, setUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
 
+  const hasPublicParam = id !== undefined;
+  const publicId = Number(id);
+  const isValidPublicId = Number.isInteger(publicId) && publicId > 0;
+  const isPublicView = hasPublicParam && isValidPublicId;
+
   const [editUsername, setEditUsername] = useState(user?.username || '');
   const [editAvatar, setEditAvatar] = useState(user?.avatar_url || '');
   const [editBio, setEditBio] = useState(user?.bio || '');
+  const [editLanguage, setEditLanguage] = useState<'ru' | 'en'>(
+    normalizeLanguage(user?.language),
+  );
   const [editLinks, setEditLinks] = useState<SocialLink[]>(user?.socialLinks || []);
   const [newLinkName, setNewLinkName] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [editPassword, setEditPassword] = useState('');
   const [editConfirmPassword, setEditConfirmPassword] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const tempLinkId = useRef(-1);
+
+  const [publicState, setPublicState] = useState<PublicProfileState | null>(null);
+  const [publicError, setPublicError] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (user) {
-      setEditUsername(user.username);
-      setEditAvatar(user.avatar_url || '');
-      setEditBio(user.bio || '');
-      setEditLinks(user.socialLinks || []);
-      setEditEmail(user.email);
-    }
-  }, [user]);
+    if (!isPublicView) return;
 
-  if (!user) {
-    navigate('/login');
-    return null;
-  }
+    let cancelled = false;
 
-const syncSocialLinks = async () => {
-  const token = localStorage.getItem('token');
-  const currentLinks = user?.socialLinks || [];
-  
-  const linksToDelete = currentLinks.filter(
-    current => !editLinks.some(edit => edit.id === current.id)
-  );
-  
-  const linksToAdd = editLinks.filter(
-    edit => !currentLinks.some(current => current.id === edit.id)
-  );
-
-  for (const link of linksToDelete) {
-    await fetch(`http://localhost:5000/api/profile/social-links/${link.id}`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    });
-  }
-
-  for (const link of linksToAdd) {
-    await fetch('http://localhost:5000/api/profile/social-links', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        name: link.name,
-        url: link.url
+    Promise.all([
+      profileAPI.getById(publicId),
+      projectsAPI.list({ author: publicId, limit: 24 }),
+    ])
+      .then(([profileData, projectsData]) => {
+        if (cancelled) return;
+        setPublicState({
+          profile: profileData.user,
+          projects: projectsData.projects,
+        });
       })
-    });
-  }
-};
+      .catch((error) => {
+        if (cancelled) return;
+        setPublicState(null);
+        setPublicError({
+          id: publicId,
+          message: getApiErrorMessage(error, t, 'profile.loadError'),
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPublicView, publicId, t]);
+
+  const isPublicLoading =
+    isPublicView &&
+    publicState?.profile.id !== publicId &&
+    publicError?.id !== publicId;
+
+  const syncSocialLinks = async () => {
+    const currentLinks = user?.socialLinks || [];
+
+    const linksToDelete = currentLinks.filter(
+      current => !editLinks.some(edit => edit.id === current.id),
+    );
+    const linksToAdd = editLinks.filter(
+      edit => !currentLinks.some(current => current.id === edit.id),
+    );
+
+    for (const link of linksToDelete) {
+      await profileAPI.deleteSocialLink(link.id);
+    }
+
+    for (const link of linksToAdd) {
+      await profileAPI.addSocialLink({ name: link.name, url: link.url });
+    }
+  };
 
   const handleSave = async () => {
-  try {
-    const updates: Partial<User> = {
-      username: editUsername,
-      avatar_url: editAvatar,
-      bio: editBio,
-    };
-
-    if (editEmail && editEmail !== user.email) {
-      updates.email = editEmail;
-    }
-
-    await updateUser(updates);
+    setSaveError('');
 
     if (editPassword) {
       if (editPassword !== editConfirmPassword) {
-        alert(t('profile.passwordsDoNotMatch'));
+        setSaveError(t('profile.passwordsDoNotMatch'));
         return;
       }
       if (editPassword.length < 6) {
-        alert(t('profile.passwordTooShort'));
+        setSaveError(t('profile.passwordTooShort'));
         return;
       }
-      await updatePassword(editPassword);
     }
 
-    await syncSocialLinks();
+    const updates: ProfileUpdate = {
+      username: editUsername,
+      avatar_url: editAvatar,
+      bio: editBio,
+      language: editLanguage,
+    };
 
-    const token = localStorage.getItem('token');
-    const response = await fetch('http://localhost:5000/api/auth/me', {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
+    if (editEmail && editEmail !== user?.email) {
+      updates.email = editEmail;
+    }
+
+    setIsSaving(true);
+    try {
+      await updateUser(updates);
+
+      if (editPassword) {
+        await updatePassword(editPassword);
       }
-    });
-    
-    if (response.ok) {
-      const data = await response.json();
-      setUser(data.user);
-    }
 
-    setIsEditing(false);
-    setEditPassword('');
-    setEditConfirmPassword('');
-  } catch (error) {
-    console.error('Error saving profile:', error);
-    alert('Ошибка при сохранении профиля');
-  }
-};
+      await syncSocialLinks();
+
+      const data = await profileAPI.getMe();
+      setUser(data.user);
+      setEditUsername(data.user.username);
+      setEditAvatar(data.user.avatar_url || '');
+      setEditBio(data.user.bio || '');
+      setEditLanguage(normalizeLanguage(data.user.language));
+      setEditEmail(data.user.email);
+      setEditLinks(data.user.socialLinks || []);
+
+      setIsEditing(false);
+      setEditPassword('');
+      setEditConfirmPassword('');
+      setNewLinkName('');
+      setNewLinkUrl('');
+    } catch (error) {
+      setSaveError(getApiErrorMessage(error, t, 'profile.saveError'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleCancel = () => {
+    if (!user) return;
+
     setEditUsername(user.username);
     setEditAvatar(user.avatar_url || '');
     setEditBio(user.bio || '');
+    setEditLanguage(normalizeLanguage(user.language));
     setEditLinks(user.socialLinks || []);
     setEditEmail(user.email);
     setEditPassword('');
     setEditConfirmPassword('');
     setNewLinkName('');
     setNewLinkUrl('');
+    setAvatarError('');
     setIsEditing(false);
   };
 
+  const handleAvatarFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!AVATAR_TYPES.includes(file.type)) {
+      setAvatarError(t('profile.avatarTypeError'));
+      return;
+    }
+
+    if (file.size > AVATAR_MAX_SIZE) {
+      setAvatarError(t('profile.avatarSizeError'));
+      return;
+    }
+
+    setAvatarError('');
+    setIsUploadingAvatar(true);
+
+    try {
+      const data = await profileAPI.uploadAvatar(file);
+      const url = data.images[0]?.url;
+      if (!url) throw new Error('No uploaded image URL');
+      setEditAvatar(url);
+    } catch (error) {
+      setAvatarError(getApiErrorMessage(error, t, 'profile.avatarUploadError'));
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const handleAddLink = () => {
-    if (!newLinkName.trim() || !newLinkUrl.trim()) return;
+    const name = newLinkName.trim();
+    const url = newLinkUrl.trim();
+    if (!name || !url) return;
+
+    if (!isHttpUrl(url)) {
+      setSaveError(t('profile.invalidUrl'));
+      return;
+    }
 
     const newLink: SocialLink = {
-      id: Date.now(),
-      name: newLinkName.trim(),
-      url: newLinkUrl.trim(),
+      id: tempLinkId.current--,
+      name,
+      url,
     };
 
-    setEditLinks([...editLinks, newLink]);
+    setSaveError('');
+    setEditLinks(current => [...current, newLink]);
     setNewLinkName('');
     setNewLinkUrl('');
   };
@@ -157,231 +258,546 @@ const syncSocialLinks = async () => {
     navigate('/');
   };
 
-  return (
-    <div className="profile-page">
-      <div className="profile-page__layout">
-        <div className="profile-page__main">
-          <div className="profile-page__header">
-            <button 
-              className="profile-page__back-btn" 
-              onClick={() => navigate(-1)}
-              aria-label={t('profile.back')}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6"></polyline>
-              </svg>
-            </button>
-            <h1 className="profile-page__title">{t('profile.profileTitle')}</h1>
-            <button 
-              className="profile-page__edit-btn"
-              onClick={() => setIsEditing(true)}
-              aria-label={t('profile.edit')}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3"></circle>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-              </svg>
-            </button>
+  const handleProjectLikeChange = (projectId: number, state: ProjectLikeState) => {
+    setPublicState((current) =>
+      current
+        ? {
+            ...current,
+            projects: current.projects.map((project) =>
+              project.id === projectId ? { ...project, ...state } : project,
+            ),
+          }
+        : current,
+    );
+  };
+
+  if (hasPublicParam && !isValidPublicId) {
+    return (
+      <div className="page profile-page">
+        <div className="wrap">
+          <div className="state state--error">
+            <Icon name="user-x" />
+            <strong>{t('profile.profileNotFound')}</strong>
+            <p>{t('common.errors.notFound')}</p>
+            <Link to="/" className="btn btn--ghost btn--sm">
+              <Icon name="arrow-left" />
+              {t('profile.backToCatalog')}
+            </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
 
-          <div className="profile-page__content">
+  if (!isPublicView && !user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (isPublicView) {
+    const profile = publicState?.profile;
+    const isOwnProfile = user?.id === profile?.id;
+
+    return (
+      <div className="page profile-page">
+        <div className="wrap">
+          <header className="page-head">
+            <div className="page-head__main">
+              <span className="kicker">{t('profile.publicKicker')}</span>
+              <h1>{profile?.username ?? t('profile.profileTitle')}</h1>
+              <p className="page-head__note">{t('profile.publicNote')}</p>
+            </div>
+            {isOwnProfile ? (
+              <Link to="/profile" className="btn btn--primary btn--sm">
+                <Icon name="pencil" />
+                {t('profile.edit')}
+              </Link>
+            ) : (
+              <Link to="/" className="btn btn--ghost btn--sm">
+                <Icon name="arrow-left" />
+                {t('profile.backToCatalog')}
+              </Link>
+            )}
+          </header>
+
+          {isPublicLoading ? (
+            <div className="state">
+              <span className="status-dot" />
+              <p>{t('common.loading')}</p>
+            </div>
+          ) : publicError && publicError.id === publicId ? (
+            <div className="state state--error">
+              <Icon name="user-x" />
+              <strong>{t('profile.loadError')}</strong>
+              <p>{publicError.message}</p>
+              <Link to="/" className="btn btn--ghost btn--sm">
+                <Icon name="arrow-left" />
+                {t('profile.backToCatalog')}
+              </Link>
+            </div>
+          ) : !profile ? (
+            <div className="state state--error">
+              <Icon name="user-x" />
+              <strong>{t('profile.loadError')}</strong>
+              <Link to="/" className="btn btn--ghost btn--sm">
+                <Icon name="arrow-left" />
+                {t('profile.backToCatalog')}
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="profile-layout">
+                <div className="profile-layout__main">
+                  <div className="profile-card">
+                    <div className="profile-card__banner">
+                      <span>{t('profile.publicKicker')}</span>
+                      <span className="badge badge--green">
+                        <i className="status-dot status-dot--green" />
+                        {t('profile.active')}
+                      </span>
+                    </div>
+
+                    <div className="profile-card__body">
+                      <img
+                        src={getAvatarUrl(profile.avatar_url, profile.username)}
+                        alt={profile.username}
+                        className="profile-card__avatar"
+                      />
+
+                      <div className="profile-card__identity">
+                        <span className="mono">{t('profile.developer')}</span>
+                        <h2>{profile.username}</h2>
+                      </div>
+
+                      <p
+                        className={
+                          profile.bio
+                            ? 'profile-card__bio'
+                            : 'profile-card__bio is-empty'
+                        }
+                      >
+                        {profile.bio || t('profile.noBio')}
+                      </p>
+
+                      <div className="profile-card__meta">
+                        <span>
+                          <Icon name="badge-check" />
+                          {profile.role === 'admin'
+                            ? t('admin.roleAdmin')
+                            : t('admin.roleUser')}
+                        </span>
+                        <span>
+                          <Icon name="calendar" />
+                          {t('profile.memberSince')}{' '}
+                          {formatDate(profile.created_at, i18n.language)}
+                        </span>
+                        <span>
+                          <Icon name="globe" />
+                          {profile.language === 'en' ? 'English' : 'Русский'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <aside className="profile-layout__aside">
+                  <div className="profile-side">
+                    <div className="panel__head">
+                      <h3>{t('profile.socialLinks')}</h3>
+                      <Icon name="link" />
+                    </div>
+
+                    {profile.socialLinks.length > 0 ? (
+                      <div className="profile-side__links">
+                        {profile.socialLinks.map((link) =>
+                          isHttpUrl(link.url) ? (
+                            <a
+                              key={link.id}
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="profile-side__link"
+                            >
+                              <Icon name="external-link" />
+                              <b>{link.name}</b>
+                              <Icon
+                                name="arrow-up-right"
+                                className="profile-side__arrow"
+                              />
+                            </a>
+                          ) : (
+                            <span key={link.id} className="profile-side__link">
+                              <Icon name="link" />
+                              <b>{link.name}</b>
+                            </span>
+                          ),
+                        )}
+                      </div>
+                    ) : (
+                      <p className="profile-side__empty">
+                        {t('profile.noLinks')}
+                      </p>
+                    )}
+                  </div>
+                </aside>
+              </div>
+
+              <section className="profile-projects">
+                <div className="profile-projects__head">
+                  <h2>{t('profile.publishedProjects')}</h2>
+                </div>
+
+                {publicState && publicState.projects.length > 0 ? (
+                  <div className="profile-projects__grid">
+                    {publicState.projects.map((project) => (
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        onLikeChange={handleProjectLikeChange}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="profile-projects__empty">
+                    {t('profile.noPublishedProjects')}
+                  </p>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page profile-page">
+      <div className="wrap">
+        <header className="page-head">
+          <div className="page-head__main">
+            <span className="kicker">{t('profile.kicker')}</span>
+            <h1>{t('profile.profileTitle')}</h1>
+            <p className="page-head__note">{t('profile.note')}</p>
+          </div>
+          {!isEditing && (
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              onClick={() => setIsEditing(true)}
+            >
+              <Icon name="pencil" />
+              {t('profile.edit')}
+            </button>
+          )}
+        </header>
+
+        <div className="profile-layout">
+          <div className="profile-layout__main">
             {isEditing ? (
-              <div className="profile-page__edit-form">
-                <div className="profile-page__field">
-                  <label className="profile-page__label">{t('profile.avatar')}</label>
-                  <input
-                    type="text"
-                    className="profile-page__input"
-                    value={editAvatar}
-                    onChange={(e) => setEditAvatar(e.target.value)}
-                    placeholder="Avatar URL"
-                  />
-                  {editAvatar && (
-                    <img src={editAvatar} alt="Avatar preview" className="profile-page__avatar-preview" />
-                  )}
+              <div className="panel profile-edit">
+                <div className="panel__head">
+                  <h3>{t('profile.edit')}</h3>
                 </div>
 
-                <div className="profile-page__field">
-                  <label className="profile-page__label">{t('profile.username')}</label>
-                  <input
-                    type="text"
-                    className="profile-page__input"
-                    value={editUsername}
-                    onChange={(e) => setEditUsername(e.target.value)}
-                  />
+                <div className="profile-edit__grid">
+                  <div className="field profile-edit__wide">
+                    <span>{t('profile.avatar')}</span>
+                    <div className="avatar-upload">
+                      <span className="avatar-upload__preview">
+                        {editAvatar ? (
+                          <img
+                            src={getAvatarUrl(editAvatar, editUsername)}
+                            alt={t('profile.avatarPreview')}
+                          />
+                        ) : (
+                          <Icon name="user-round" />
+                        )}
+                      </span>
+
+                      <div className="avatar-upload__actions">
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept={AVATAR_TYPES.join(',')}
+                          onChange={handleAvatarFile}
+                          hidden
+                        />
+                        <div className="avatar-upload__buttons">
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => avatarInputRef.current?.click()}
+                            disabled={isUploadingAvatar || isSaving}
+                          >
+                            <Icon name="image-plus" />
+                            {isUploadingAvatar
+                              ? t('profile.avatarUploading')
+                              : t('profile.avatarUpload')}
+                          </button>
+                          {editAvatar && (
+                            <button
+                              type="button"
+                              className="btn btn--danger btn--sm"
+                              onClick={() => setEditAvatar('')}
+                              disabled={isUploadingAvatar || isSaving}
+                            >
+                              <Icon name="trash-2" />
+                              {t('profile.avatarRemove')}
+                            </button>
+                          )}
+                        </div>
+                        <span className="mono">{t('profile.avatarHint')}</span>
+                      </div>
+                    </div>
+                    {avatarError && <p className="form-error">{avatarError}</p>}
+                  </div>
+
+                  <label className="field">
+                    <span>{t('profile.username')}</span>
+                    <input
+                      type="text"
+                      value={editUsername}
+                      onChange={(e) => setEditUsername(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>{t('profile.language')}</span>
+                    <select
+                      value={editLanguage}
+                      onChange={(e) =>
+                        setEditLanguage(e.target.value === 'en' ? 'en' : 'ru')
+                      }
+                    >
+                      <option value="ru">Русский</option>
+                      <option value="en">English</option>
+                    </select>
+                  </label>
+
+                  <label className="field profile-edit__wide">
+                    <span>{t('profile.bio')}</span>
+                    <textarea
+                      value={editBio}
+                      onChange={(e) => setEditBio(e.target.value)}
+                      placeholder={t('profile.bioPlaceholder')}
+                      rows={5}
+                    />
+                  </label>
                 </div>
 
-                <div className="profile-page__field">
-                  <label className="profile-page__label">{t('profile.bio')}</label>
-                  <textarea
-                    className="profile-page__textarea"
-                    value={editBio}
-                    onChange={(e) => setEditBio(e.target.value)}
-                    placeholder={t('profile.bioPlaceholder')}
-                    rows={5}
-                  />
-                </div>
+                {saveError && <p className="form-error">{saveError}</p>}
 
-                <div className="profile-page__actions">
-                  <button className="profile-page__btn profile-page__btn--primary" onClick={handleSave}>
-                    {t('profile.save')}
+                <div className="profile-edit__actions">
+                  <button
+                    type="button"
+                    className="btn btn--dark btn--sm"
+                    onClick={() => void handleSave()}
+                    disabled={isSaving || isUploadingAvatar}
+                  >
+                    <Icon name="save" />
+                    {isSaving ? t('common.saving') : t('profile.save')}
                   </button>
-                  <button className="profile-page__btn profile-page__btn--secondary" onClick={handleCancel}>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={handleCancel}
+                    disabled={isSaving}
+                  >
                     {t('profile.cancel')}
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="profile-page__view">
-                <div className="profile-page__identity">
-                  <img 
-                    src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.username}&background=0d6efd&color=fff`}
-                    alt={user.username}
-                    className="profile-page__avatar"
-                  />
-                  <div className="profile-page__identity-info">
-                    <h2 className="profile-page__username">{user.username}</h2>
-                  </div>
+              <div className="profile-card">
+                <div className="profile-card__banner">
+                  <span>{t('profile.kicker')}</span>
+                  <span className="badge badge--green">
+                    <i className="status-dot status-dot--green" />
+                    {t('profile.active')}
+                  </span>
                 </div>
-                <div className="profile-page__bio-section">
-                  {user.bio ? (
-                    <p className="profile-page__bio">{user.bio}</p>
-                  ) : (
-                    <p className="profile-page__bio-empty">{t('profile.noBio')}</p>
-                  )}
+
+                <div className="profile-card__body">
+                  <img
+                    src={getAvatarUrl(user!.avatar_url, user!.username)}
+                    alt={user!.username}
+                    className="profile-card__avatar"
+                  />
+
+                  <div className="profile-card__identity">
+                    <span className="mono">{t('profile.developer')}</span>
+                    <h2>{user!.username}</h2>
+                    <span className="profile-card__email">
+                      <Icon name="mail" />
+                      {user!.email}
+                    </span>
+                  </div>
+
+                  <p
+                    className={
+                      user!.bio
+                        ? 'profile-card__bio'
+                        : 'profile-card__bio is-empty'
+                    }
+                  >
+                    {user!.bio || t('profile.noBio')}
+                  </p>
+
+                  <div className="profile-card__meta">
+                    <span>
+                      <Icon name="badge-check" />
+                      {user!.role === 'admin'
+                        ? t('admin.roleAdmin')
+                        : t('admin.roleUser')}
+                    </span>
+                    <span>
+                      <Icon name="calendar" />
+                      {t('profile.memberSince')}
+                    </span>
+                    <span>
+                      <Icon name="globe" />
+                      {user!.language === 'en' ? 'English' : 'Русский'}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
           </div>
-        </div>
 
-        <aside className="profile-page__sidebar">
-          <div className="profile-sidebar">
-            <h3 className="profile-sidebar__title">{t('profile.socialLinks')}</h3>
-            
-            {isEditing ? (
-              <div className="profile-sidebar__edit">
-                <div className="profile-sidebar__add-link">
-                  <input
-                    type="text"
-                    className="profile-sidebar__input"
-                    placeholder={t('profile.linkNamePlaceholder')}
-                    value={newLinkName}
-                    onChange={(e) => setNewLinkName(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="profile-sidebar__input"
-                    placeholder={t('profile.linkUrlPlaceholder')}
-                    value={newLinkUrl}
-                    onChange={(e) => setNewLinkUrl(e.target.value)}
-                  />
-                  <button 
-                    className="profile-sidebar__add-btn"
-                    onClick={handleAddLink}
-                    disabled={!newLinkName.trim() || !newLinkUrl.trim()}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="12" y1="5" x2="12" y2="19"></line>
-                      <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                  </button>
-                </div>
-
-                <div className="profile-sidebar__links-list">
-                  {editLinks.map(link => (
-                    <div key={link.id} className="profile-sidebar__link-item">
-                      <div className="profile-sidebar__link-info">
-                        <span className="profile-sidebar__link-name">{link.name}</span>
-                        <span className="profile-sidebar__link-url">{link.url}</span>
-                      </div>
-                      <button 
-                        className="profile-sidebar__remove-btn"
-                        onClick={() => handleRemoveLink(link.id)}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <line x1="18" y1="6" x2="6" y2="18"></line>
-                          <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
-                </div>
+          <aside className="profile-layout__aside">
+            <div className="profile-side">
+              <div className="panel__head">
+                <h3>{t('profile.socialLinks')}</h3>
+                <Icon name="link" />
               </div>
-            ) : (
-              <div className="profile-sidebar__view">
-                {user.socialLinks && user.socialLinks.length > 0 ? (
-                  <div className="profile-sidebar__links-list">
-                    {user.socialLinks.map(link => (
-                      <a 
+
+              {isEditing ? (
+                <div className="profile-side__edit">
+                  <div className="profile-side__add">
+                    <input
+                      type="text"
+                      placeholder={t('profile.linkNamePlaceholder')}
+                      value={newLinkName}
+                      onChange={(e) => setNewLinkName(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      placeholder={t('profile.linkUrlPlaceholder')}
+                      value={newLinkUrl}
+                      onChange={(e) => setNewLinkUrl(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm btn--block"
+                      onClick={handleAddLink}
+                      disabled={!newLinkName.trim() || !newLinkUrl.trim()}
+                    >
+                      <Icon name="plus" />
+                      {t('profile.addLink')}
+                    </button>
+                  </div>
+
+                  <div className="profile-side__links">
+                    {editLinks.length === 0 ? (
+                      <p className="profile-side__empty">{t('profile.noLinks')}</p>
+                    ) : (
+                      editLinks.map((link) => (
+                        <div key={link.id} className="profile-side__link profile-side__link--edit">
+                          <span>
+                            <b>{link.name}</b>
+                            <em>{link.url}</em>
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => handleRemoveLink(link.id)}
+                            aria-label={t('profile.removeLink')}
+                          >
+                            <Icon name="x" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : user!.socialLinks && user!.socialLinks.length > 0 ? (
+                <div className="profile-side__links">
+                  {user!.socialLinks.map((link) =>
+                    isHttpUrl(link.url) ? (
+                      <a
                         key={link.id}
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="profile-sidebar__link"
+                        className="profile-side__link"
                       >
-                        <span className="profile-sidebar__link-name">{link.name}</span>
+                        <Icon name="external-link" />
+                        <b>{link.name}</b>
+                        <Icon name="arrow-up-right" className="profile-side__arrow" />
                       </a>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="profile-sidebar__empty">{t('profile.noLinks')}</p>
-                )}
-              </div>
-            )}
+                    ) : (
+                      <span key={link.id} className="profile-side__link">
+                        <Icon name="link" />
+                        <b>{link.name}</b>
+                      </span>
+                    ),
+                  )}
+                </div>
+              ) : (
+                <p className="profile-side__empty">{t('profile.noLinks')}</p>
+              )}
+            </div>
 
             {isEditing && (
-              <div className="profile-sidebar__account">
-                <h3 className="profile-sidebar__title">{t('profile.account')}</h3>
-                
-                <div className="profile-sidebar__field">
-                  <label className="profile-sidebar__label">{t('profile.email')}</label>
-                  <input
-                    type="email"
-                    className="profile-sidebar__input"
-                    value={editEmail}
-                    onChange={(e) => setEditEmail(e.target.value)}
-                    placeholder="Email"
-                  />
+              <div className="profile-side">
+                <div className="panel__head">
+                  <h3>{t('profile.account')}</h3>
+                  <Icon name="settings" />
                 </div>
 
-                <div className="profile-sidebar__field">
-                  <label className="profile-sidebar__label">{t('profile.newPassword')}</label>
-                  <input
-                    type="password"
-                    className="profile-sidebar__input"
-                    value={editPassword}
-                    onChange={(e) => setEditPassword(e.target.value)}
-                    placeholder={t('profile.passwordPlaceholder')}
-                  />
-                </div>
+                <div className="profile-side__fields">
+                  <label className="field">
+                    <span>{t('profile.email')}</span>
+                    <input
+                      type="email"
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      placeholder={t('profile.email')}
+                    />
+                  </label>
 
-                <div className="profile-sidebar__field">
-                  <label className="profile-sidebar__label">{t('profile.confirmPassword')}</label>
-                  <input
-                    type="password"
-                    className="profile-sidebar__input"
-                    value={editConfirmPassword}
-                    onChange={(e) => setEditConfirmPassword(e.target.value)}
-                    placeholder={t('profile.confirmPasswordPlaceholder')}
-                  />
+                  <label className="field">
+                    <span>{t('profile.newPassword')}</span>
+                    <input
+                      type="password"
+                      value={editPassword}
+                      onChange={(e) => setEditPassword(e.target.value)}
+                      placeholder={t('profile.passwordPlaceholder')}
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>{t('profile.confirmPassword')}</span>
+                    <input
+                      type="password"
+                      value={editConfirmPassword}
+                      onChange={(e) => setEditConfirmPassword(e.target.value)}
+                      placeholder={t('profile.confirmPasswordPlaceholder')}
+                    />
+                  </label>
                 </div>
               </div>
             )}
 
-            <button 
-              className="profile-sidebar__logout-btn"
+            <button
+              type="button"
+              className="profile-side__logout"
               onClick={handleLogout}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-              </svg>
+              <Icon name="log-out" />
               {t('profile.logout')}
             </button>
-          </div>
-        </aside>
+          </aside>
+        </div>
       </div>
     </div>
   );

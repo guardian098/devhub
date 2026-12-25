@@ -1,96 +1,209 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { getAvatarUrl } from '../../utils/display';
+import Icon from '../Icon/Icon';
 import './Header.css';
 
 function Header() {
   const { t, i18n } = useTranslation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, updateUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const toggleLanguage = () => {
     const newLang = i18n.language === 'ru' ? 'en' : 'ru';
     i18n.changeLanguage(newLang);
-  };
 
-  const handleLogoClick = () => {
-    navigate('/');
-  };
-
-  const handleProfileClick = () => {
+    // У авторизованного пользователя язык сохраняется в профиле.
     if (isAuthenticated) {
-      navigate('/profile');
-    } else {
-      navigate('/login');
+      updateUser({ language: newLang }).catch(() => {
+        // Ошибку сохранения не показываем: интерфейс уже переключён.
+      });
     }
   };
 
+  const isActive = (to: string) =>
+    to === '/' ? pathname === '/' : pathname.startsWith(to);
+
+  const navItems = [
+    { to: '/', label: t('header.home'), icon: 'layout-grid' },
+    ...(isAuthenticated
+      ? [
+          { to: '/liked', label: t('header.liked'), icon: 'heart' },
+          { to: '/my-projects', label: t('header.myProjects'), icon: 'layers' },
+        ]
+      : []),
+    ...(user?.role === 'admin'
+      ? [{ to: '/admin/users', label: t('header.admin'), icon: 'shield' }]
+      : []),
+  ];
+
+  const closeMenu = () => setMenuOpen(false);
+
   return (
-    <header className="header">
-      <div className="header__left">
-        <div className="header__logo" onClick={handleLogoClick}>
-          DevHub
+    <div className="site-header">
+      <div className="topline">
+        <div className="wrap topline__inner">
+          <span className="topline__item topline__item--live">
+            <i className="status-dot" />
+            {t('header.toplineLeft')}
+          </span>
+          <span className="topline__slogan">{t('header.toplineSlogan')}</span>
+          <span className="topline__item topline__item--accent">
+            {t('header.toplineRight')}
+            <Icon name="arrow-up-right" />
+          </span>
         </div>
-        
-        {isAuthenticated && (
-          <nav className="header__nav">
-            <Link to="/liked" className="header__link">{t('header.liked')}</Link>
-            <Link to="/my-projects" className="header__link">{t('header.myProjects')}</Link>
-          </nav>
-        )}
       </div>
 
-      <div className="header__right">
-        <button className="header__icon-btn" onClick={toggleTheme} title="Сменить тему">
-          {theme === 'light' ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-          )}
-        </button>
-
-        <button className="header__lang-btn" onClick={toggleLanguage}>
-          {i18n.language === 'ru' ? 'EN' : 'RU'}
-        </button>
-
-        {isAuthenticated ? (
-          <div className="header__profile" onClick={handleProfileClick}>
-            <img 
-              src={user?.avatar} 
-              alt={user?.username}
-              className="header__avatar"
-            />
-            <span className="header__username">{user?.username}</span>
-          </div>
-        ) : (
-          <div className="header__profile header__profile--guest" onClick={handleProfileClick}>
-            <div className="header__avatar header__avatar--guest">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
-            </div>
-            <span className="header__username header__username--guest">
-              {t('header.login')}
+      <header className="header">
+        <div className="wrap header__inner">
+          <Link to="/" className="logo" aria-label="GameLib — на главную" onClick={closeMenu}>
+            <span className="logo__mark">
+              <Icon name="gamepad-2" />
             </span>
+            <span className="logo__copy">
+              <span className="logo__text">
+                Game<span>Lib</span>
+              </span>
+            </span>
+          </Link>
+
+          <nav className="nav" aria-label={t('header.mainNav')}>
+            {navItems.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`nav__link ${isActive(item.to) ? 'is-active' : ''}`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="header__actions">
+            <button
+              type="button"
+              className="icon-btn header__theme"
+              onClick={toggleTheme}
+              title={t('header.toggleTheme')}
+              aria-label={t('header.toggleTheme')}
+              aria-pressed={theme === 'dark'}
+            >
+              <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+            </button>
+
+            <button
+              type="button"
+              className="lang-btn"
+              onClick={toggleLanguage}
+              aria-label={t('header.toggleLanguage')}
+              title={t('header.toggleLanguage')}
+            >
+              <Icon name="languages" />
+              {i18n.language === 'ru' ? 'EN' : 'RU'}
+            </button>
+
+            {isAuthenticated ? (
+              <Link to="/profile" className="avatar-btn" onClick={closeMenu}>
+                <img
+                  src={getAvatarUrl(user?.avatar_url, user?.username || '')}
+                  alt={user?.username}
+                  className="avatar avatar--header"
+                />
+                <span className="avatar-btn__name">{user?.username}</span>
+                <Icon name="chevron-down" className="avatar-btn__chevron" />
+              </Link>
+            ) : (
+              <Link to="/login" className="btn btn--primary btn--sm header__login" onClick={closeMenu}>
+                <Icon name="user-round" />
+                {t('header.login')}
+              </Link>
+            )}
+
+            <button
+              type="button"
+              className="menu-btn"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? t('header.closeMenu') : t('header.openMenu')}
+              aria-expanded={menuOpen}
+            >
+              <Icon name={menuOpen ? 'x' : 'menu'} />
+            </button>
+          </div>
+        </div>
+
+        {menuOpen && (
+          <div className="mobile-nav">
+            <div className="wrap mobile-nav__inner">
+              <span className="mono mobile-nav__label">{t('header.navigation')}</span>
+              <nav aria-label={t('header.mainNav')}>
+                {navItems.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`mobile-nav__link ${isActive(item.to) ? 'is-active' : ''}`}
+                    onClick={closeMenu}
+                  >
+                    <Icon name={item.icon} />
+                    {item.label}
+                    <Icon name="arrow-up-right" className="mobile-nav__arrow" />
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="mobile-nav__foot">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={toggleTheme}
+                  aria-label={t('header.toggleTheme')}
+                  title={t('header.toggleTheme')}
+                >
+                  <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+                </button>
+                {isAuthenticated ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => {
+                        closeMenu();
+                        navigate('/profile');
+                      }}
+                    >
+                      <Icon name="settings" />
+                      {t('header.profile')}
+                    </button>
+                    <span className="mobile-nav__user mono">
+                      <i className="status-dot status-dot--green" />
+                      {user?.username}
+                    </span>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--sm"
+                    onClick={() => {
+                      closeMenu();
+                      navigate('/login');
+                    }}
+                  >
+                    <Icon name="user-round" />
+                    {t('header.login')}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }
 
